@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8a3b12">
+  <meta name="description" content="Bolkar apna kaam aur mazdoori likhiye. Thekedar WhatsApp pe pakka karta hai.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <title>Mazdoori Diary</title>
+</head>
+<body>
+  <header class="top">
+    <span class="logo">📒 Mazdoori Diary</span>
+    <span class="who" id="who"></span>
+    <span class="spacer"></span>
+    <span class="pill off hidden" id="netPill">Offline</span>
+    <button class="iconbtn" id="menuBtn" aria-label="Settings / भाषा / Language" title="Settings">⚙️</button>
+  </header>
+
+  <main class="wrap">
+    <div id="banner"></div>
+
+    <section class="card" id="talkCard" aria-live="polite">
+      <h2 id="talkTitle">Bolkar likhiye</h2>
+      <div class="prompt" id="prompt">Mic dabaake boliye: "Aaj Sharma ji ki site pe 8 ghante kaam kiya, 500 tay hua"</div>
+      <div class="heard" id="heard"></div>
+      <div id="panel"></div>
+      <form class="typebox" id="typebox" autocomplete="off">
+        <input id="typeInput" type="text" placeholder="⌨️ Ya yahan likhiye" aria-label="Likhiye" maxlength="300">
+        <button class="btn brand small" id="typeSend" type="submit" aria-label="Bhejo">➤</button>
+      </form>
+    </section>
+
+    <div class="miczone">
+      <button class="mic" id="mic" type="button" aria-label="Dabaake boliye">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+          <path d="M5 10a7 7 0 0 0 14 0"></path>
+          <line x1="12" y1="17" x2="12" y2="22"></line>
+          <line x1="8" y1="22" x2="16" y2="22"></line>
+        </svg>
+      </button>
+      <div class="miclabel" id="micLabel">Dabaake boliye</div>
+      <div class="level" aria-hidden="true"><div id="levelBar"></div></div>
+    </div>
+
+    <section class="list" id="listSection">
+      <h3 id="listTitle">👷 Mere thekedar</h3>
+      <div id="cards"><div class="card muted">Abhi koi hisaab nahi. Upar mic dabaake apna pehla kaam boliye.</div></div>
+    </section>
+  </main>
+
+  <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true"></div>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

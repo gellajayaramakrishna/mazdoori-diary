@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: mazdoori-diary
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SEED_ON_START
+        value: "1"
+      - key: STT_API_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: STT_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1

@@ -1,0 +1,13 @@
+{
+  "name": "Mazdoori Diary",
+  "short_name": "Mazdoori",
+  "description": "Bolkar kaam aur mazdoori likhiye, thekedar WhatsApp pe pakka kare.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf6ec",
+  "theme_color": "#8a3b12",
+  "lang": "hi",
+  "icons": [
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
