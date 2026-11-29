@@ -24,7 +24,7 @@ STT_PROMPT = (
 HALLUCINATIONS = {
     "", "you", "thank you", "thank you.", "thanks for watching", "thanks for watching!", "bye", "bye.",
     "subtitles by the amara.org community", "please subscribe", "धन्यवाद", "धन्यवाद।", "शुक्रिया",
-    "हाँ।", ".", "...", "music", "[music]", "(music)", "♪", "[silence]", "[no speech]", "ok", "okay",
+    ".", "...", "music", "[music]", "(music)", "♪", "[silence]", "[no speech]",
 }
 
 

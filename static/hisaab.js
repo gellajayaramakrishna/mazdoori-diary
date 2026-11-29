@@ -6,6 +6,7 @@
 const token = tokenFromPath();
 const root = document.getElementById("root");
 let proof = null;
+let letterOpen = new URLSearchParams(location.search).get("letter") === "1";
 
 const STATUS_PF = { confirmed: "st_confirmed", disputed: "st_disputed", no_reply: "st_pf_no_reply", sent: "st_sent",
   not_sent: "st_not_sent", cancelled: "st_cancelled", superseded: "st_superseded" };
@@ -46,6 +47,51 @@ function replyCell(e) {
   return parts.join(" ");
 }
 
+function enDate(iso) {
+  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/* A complaint to the labour officer, always in English (the language the office files in),
+   filled from the same totals as the sheet below, which is attached to it when printed. */
+function letter(d, link) {
+  const s = d.summary;
+  const active = d.entries.filter((e) => e.kind === "work" && e.status !== "superseded" && e.status !== "cancelled");
+  const dates = active.map((e) => e.date).sort();
+  const c = d.contractor;
+  const who = c.name + (c.phone ? ` (phone +91 ${c.phone})` : "");
+  const period = dates.length ? (dates[0] === dates[dates.length - 1] ? `on ${enDate(dates[0])}` :
+    `between ${enDate(dates[0])} and ${enDate(dates[dates.length - 1])}`) : "";
+  const due = s.balance_paise > 0;
+  const asks = [];
+  if (due) asks.push(`the balance due of ${rsPaise(s.balance_paise)}`);
+  if (s.min_short_paise) asks.push(`the difference from the legal minimum wage (${rsPaise(s.min_short_paise)})`);
+  const li = (text) => h("li", { text });
+  return h("section", { class: "letter" },
+    h("p", { class: "small muted noprint", text: tc("pf_letter_hint") }),
+    h("p", {}, "To,", h("br"), "The Labour Officer / Assistant Labour Commissioner,", h("br"), "Office: ____________________________________"),
+    h("p", {}, h("b", { text: `Subject: Complaint about unpaid wages: ${d.worker.name} against ${c.name}` })),
+    h("p", { text: "Sir / Madam," }),
+    h("p", { text: `I, ${d.worker.name}, worked for ${who}${period ? " " + period : ""}. ` +
+      "I recorded each day of work by voice in Mazdoori Diary on the same day, with the time and location, " +
+      "and every entry was sent to the contractor on WhatsApp to confirm or correct." }),
+    h("ul", {},
+      li(`Days worked: ${daysText(s.days)} (confirmed by the contractor: ${daysText(s.days_confirmed)}; ` +
+         `awaiting reply: ${daysText(s.days_waiting)}; disputed: ${daysText(s.days_disputed)})`),
+      li(`Wages agreed: ${rsPaise(s.wages_paise)}`),
+      li(`Received so far (advances and payments): ${rsPaise(s.advances_paise + s.payments_paise)}`),
+      li(due ? `Balance still due: ${rsPaise(s.balance_paise)}` : `Balance due: ${rsPaise(Math.max(0, s.balance_paise))}`),
+      s.min_short_paise ? li(`On ${s.below_min} day(s) the agreed wage was below the legal minimum wage of ${rs(d.min_wage)} a day` +
+        (d.min_wage_note ? ` (${d.min_wage_note})` : "") + `. Shortfall: ${rsPaise(s.min_short_paise)}.`) : null),
+    h("p", { text: `The day-by-day record is attached. It can also be checked online at ${link}. ` +
+      (d.chain_ok ? "Record check: no tampering found (every entry is linked to the one before it)."
+        : "Record check: the record shows a break; please see the attached sheet.") }),
+    h("p", { text: asks.length ? `I request you to help me recover ${asks.join(" and ")}.` : "I request you to look into this matter." }),
+    h("p", {}, "Yours faithfully,", h("br"), `Name: ${d.worker.name}`, h("br"),
+      "Signature / thumb impression: ____________________", h("br"), "Phone: ____________________", h("br"),
+      `Date: ${enDate(new Date().toISOString().slice(0, 10))}`));
+}
+
 function render() {
   const d = proof;
   document.title = bi("pf_title");
@@ -55,7 +101,10 @@ function render() {
   const parts = [
     h("div", { class: "row noprint", style: { marginBottom: "12px" } },
       h("button", { class: "btn brand", type: "button", onclick: () => window.print() }, "🖨 Print / PDF"),
-      h("a", { class: "btn wa", href: `https://wa.me/?text=${encodeURIComponent(tc("pf_share", { w: d.worker.name, c: withHon(d.contractor.name), link }))}`, target: "_blank", rel: "noopener" }, "WhatsApp")),
+      h("a", { class: "btn wa", href: `https://wa.me/?text=${encodeURIComponent(tc("pf_share", { w: d.worker.name, c: withHon(d.contractor.name), link }))}`, target: "_blank", rel: "noopener" }, "WhatsApp"),
+      h("button", { class: "btn" + (letterOpen ? " on" : ""), type: "button", id: "letterBtn", "aria-pressed": String(letterOpen),
+        onclick: () => { letterOpen = !letterOpen; render(); if (letterOpen) window.scrollTo({ top: 0, behavior: "smooth" }); } }, tc("pf_letter"))),
+    letterOpen ? letter(d, link) : null,
     h("h1", { text: bi("pf_title") }),
     h("div", {}, h("b", { text: bi("pf_worker") + ": " }), d.worker.name),
     h("div", {}, h("b", { text: bi("pf_contractor") + ": " }), `${d.contractor.name}` + (d.contractor.phone ? ` · +91 ${d.contractor.phone}` : "")),
@@ -67,7 +116,10 @@ function render() {
       h("div", {}, bi("pf_wages"), h("b", { text: rsPaise(s.wages_paise) })),
       h("div", {}, bi("pf_got"), h("b", { text: rsPaise(s.advances_paise + s.payments_paise) })),
       h("div", {}, bi(s.balance_paise >= 0 ? "pf_due" : "pf_over"), h("b", { text: rsPaise(Math.abs(s.balance_paise)) }))),
-    h("div", { class: "small mt", text: tc("pf_sub", { c: daysText(s.days_confirmed), w: daysText(s.days_waiting), d: s.disputed }) })];
+    h("div", { class: "small mt", text: tc("pf_sub", { c: daysText(s.days_confirmed), w: daysText(s.days_waiting), d: s.disputed }) }),
+    s.min_short_paise ? h("div", { class: "small mt", style: { color: "var(--bad)", fontWeight: "700" },
+      text: tc("pf_min_line", { n: s.below_min, rate: rs(d.min_wage), amt: rsPaise(s.min_short_paise) }) +
+        (CURRENT_LANG !== "en" ? " / " + en("pf_min_line", { n: s.below_min, rate: rs(d.min_wage), amt: rsPaise(s.min_short_paise) }) : "") }) : null];
   root.append(...parts.filter(Boolean));
 
   const heads = ["#", bi("th_date"), bi("th_work"), bi("th_tay"), bi("th_adv"), bi("th_paid"), bi("th_status"), bi("th_reply"),
@@ -81,7 +133,8 @@ function render() {
       h("td", { text: String(e.id) + (e.corrects_id ? ` (${tc("pf_fix", { id: e.corrects_id })})` : "") }),
       h("td", { text: e.date_label }),
       h("td", { text: workCell(e) }),
-      h("td", { class: "num", text: e.kind === "work" ? rs(e.wage) : "" }),
+      h("td", { class: "num" + (e.below_min && !old ? " low" : ""), title: e.below_min && !old ? bi("pf_min_mark") : null,
+        text: e.kind === "work" ? rs(e.wage) + (e.below_min && !old ? " ⚠" : "") : "" }),
       h("td", { class: "num", text: e.kind === "work" && e.advance ? rs(e.advance) : "" }),
       h("td", { class: "num", text: e.kind === "payment" ? rs(e.amount) : "" }),
       h("td", { text: tc(STATUS_PF[e.status] || "st_sent") + (e.superseded_by ? ` → #${e.superseded_by}` : "") }),

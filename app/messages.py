@@ -244,6 +244,15 @@ M = {
         "gu": "{name}{site}, {day} {work}, {wage} રૂપિયા નક્કી, {adv}. સાચું છે?",
         "bn": "{name}{site}, {day} {work}, {wage} টাকা ঠিক, {adv}। ঠিক আছে?",
     },
+    "below_min": {
+        "hi": ("Dhyan dijiye: is kaam ki sarkari nyuntam mazdoori {min} rupaye hai. Yeh {short} rupaye kam hai.",
+               "ध्यान दीजिए: इस काम की सरकारी न्यूनतम मज़दूरी {min} रुपये है। यह {short} रुपये कम है।"),
+        "en": "Please note: the legal minimum wage for this work is {min} rupees. This is {short} rupees less.",
+        "te": "గమనించండి: ఈ పనికి ప్రభుత్వ కనీస కూలి {min} రూపాయలు. ఇది {short} రూపాయలు తక్కువ.",
+        "mr": "लक्षात घ्या: या कामाची सरकारी किमान मजुरी {min} रुपये आहे. ही {short} रुपये कमी आहे.",
+        "gu": "ધ્યાન આપો: આ કામનું સરકારી લઘુતમ વેતન {min} રૂપિયા છે. આ {short} રૂપિયા ઓછું છે.",
+        "bn": "খেয়াল করুন: এই কাজের সরকারি ন্যূনতম মজুরি {min} টাকা। এটা {short} টাকা কম।",
+    },
     "readback_payment": {
         "hi": ("{name} ne {day} {amount} rupaye diye. Sahi hai?", "{name} ने {day} {amount} रुपये दिए। सही है?"),
         "en": "{name} paid {amount} rupees {day}. Is that right?",
@@ -426,6 +435,14 @@ def join(*parts: dict) -> dict:
 
 def rupees(n) -> str:
     return indian_group(int(round(n)))
+
+
+def money(paise: int) -> str:
+    """Rupees with paise only when there are any: 51350 -> "513.50", 60000 -> "600"."""
+    p = int(round(paise))
+    r, ps = divmod(abs(p), 100)
+    out = indian_group(r) + (f".{ps:02d}" if ps else "")
+    return ("-" if p < 0 else "") + out
 
 
 def hours_text(h) -> str:

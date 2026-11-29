@@ -58,6 +58,8 @@ The contractor also gets something: a **weekly payroll page** with every worker 
 | Spoken read-back + Haan/Nahi (spoken or tapped) | browser `speechSynthesis` in Hindi |
 | Ask questions | "Sharma ji ka kitna baaki hai?" · "Is hafte kitne din kaam kiya?" · "Kaun kaun paisa dena baaki hai?" |
 | Proof sheet | "Hisaab bhejo" → one printable page per contractor, save as PDF from the print dialog |
+| Minimum wage check | if the agreed rate is below the legal minimum, the read-back says so out loud ("legal minimum for this work is 513.50 rupees, this is 213.50 less") before Haan/Nahi; the worker still decides. Flagged rows and the total shortfall appear on the contractor card and the proof sheet |
+| Complaint letter | one tap on the proof sheet: a letter to the Labour Officer in English, filled from the record (days, agreed, received, due, minimum-wage shortfall, online link, tamper check). Printing gives the letter as page 1 and the record as the attachment |
 | First time a contractor appears | asks "Sharma ji ka number boliye" (spoken digits work: "nau aath saat…") |
 | Fix mistakes | tap a field on the read-back card, or say "nahi, advance 300 tha" |
 | Correct / cancel later | new entry that points to the old one; old one stays visible, struck through |
@@ -131,6 +133,7 @@ The language can be changed any time in Settings (worker) or from the page heade
 - **Server re-validates everything.** The conversation state lives on the phone, so the server sanitises it every turn and re-validates every entry (dates, amounts, hours, ownership) before saving.
 - **Rate limits** on contractor answers, link lookups, sign-ups and speech requests; max 20 answers per entry.
 - **Workers are isolated.** A worker can only see and change his own contractors and entries.
+- **The minimum wage check never warns wrongly.** It uses the lowest legal rate in the state (Gujarat, unskilled, Zone II: Rs 441 basic + Rs 72.50 special allowance = Rs 513.50 a day, 1 Oct 2026 to 31 Mar 2027). A half day or fewer hours get the matching share; overtime is not guessed. Change `MIN_DAILY_WAGE` for another state or the next revision, or set it to 0 to turn the check off.
 
 ---
 
@@ -182,7 +185,7 @@ static/
   i18n.js                  every word the pages show, in 6 languages
   common.js, style.css, sw.js (offline shell), manifest.webmanifest, icon.svg
 scripts/seed.py            two weeks of realistic demo data
-tests/                     167 pytest tests (test_languages.py covers all six languages)
+tests/                     175 pytest tests (test_languages.py covers all six languages)
 ```
 
 ### Money

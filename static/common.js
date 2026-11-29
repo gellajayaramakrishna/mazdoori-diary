@@ -2,6 +2,12 @@
    so a contractor typing "<script>" in his note can't run code on the worker's phone. */
 "use strict";
 
+/* The server log prints http://0.0.0.0:8000, but browsers only allow the microphone on localhost
+   or https. Opened at 0.0.0.0, move to the same page on localhost so the mic works. */
+if (location.hostname === "0.0.0.0") {
+  location.replace(location.href.replace("//0.0.0.0", "//localhost"));
+}
+
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) {

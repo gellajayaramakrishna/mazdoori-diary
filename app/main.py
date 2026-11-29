@@ -192,7 +192,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         demo_token = os.getenv("DEMO_TOKEN", "demo-ramesh-2026")
         demo = bool(ledger.worker_by_token(conn, demo_token)) if settings.seed_on_start or os.getenv("SHOW_DEMO") == "1" else False
         return {"stt": settings.stt_enabled, "llm": settings.llm_enabled, "max_wage": settings.max_daily_wage_rupees,
-                "demo_token": demo_token if demo else None}
+                "min_wage": settings.min_daily_wage_paise / 100, "demo_token": demo_token if demo else None}
 
     @app.post("/api/workers")
     def new_worker(body: NewWorker, request: Request, conn=Depends(get_conn)):
@@ -214,10 +214,14 @@ def create_app(db_path: str | None = None) -> FastAPI:
         lang = msg.norm_lang(lang or req_lang(request))
         limit("stt", str(worker["id"]), 60, 60)
         data = await audio.read(MAX_AUDIO_BYTES + 1)
-        unclear = {"text": "", "unclear": True, **msg.say("unclear_audio", lang)}
-        # push-to-talk guards: too short, mostly silence, or an empty recording
-        if duration_ms < 500 or voiced_ratio < 0.12 or len(data) < 1500:
-            return unclear
+        def unclear(reason):
+            return {"text": "", "unclear": True, "reason": reason, **msg.say("unclear_audio", lang)}
+        # push-to-talk guards: too short, or an empty recording. Loudness is judged on the phone,
+        # which knows its own mic; the server only rejects clips that are clearly silence.
+        if duration_ms < 500:
+            return unclear("too short")
+        if voiced_ratio < 0.02 or len(data) < 1500:
+            return unclear("too quiet")
         if len(data) > MAX_AUDIO_BYTES:
             raise ledger.LedgerError("too_long", "Chhota bolkar dobara koshish kijiye.", 413)
         if not settings.stt_enabled:
@@ -226,7 +230,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         if text is None:
             raise ledger.LedgerError("stt_failed", "Awaaz samajhne wala server nahi mila. Dobara boliye ya likhiye.", 502)
         if not text:
-            return unclear
+            return unclear("no words")
         return {"text": text, "unclear": False}
 
     def _ctx(conn, worker, recorded_at: str | None = None, lang: str = msg.DEFAULT_LANG):
@@ -235,7 +239,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         return {"today": today, "contractors": known, "usual_wage": ledger.usual_wage(conn, worker["id"]),
                 "work_dates": ledger.work_dates(conn, worker["id"]),
                 "max_wage": settings.max_daily_wage_rupees, "max_hours": settings.max_hours,
-                "max_backdate_days": settings.max_backdate_days, "lang": lang,
+                "min_wage_paise": settings.min_daily_wage_paise, "max_backdate_days": settings.max_backdate_days, "lang": lang,
                 "extract": lambda t: understand.extract(t, known, today, use_llm=settings.llm_enabled)}
 
     def _finish_turn(conn, worker, reply, lang):

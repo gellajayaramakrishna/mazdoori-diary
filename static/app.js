@@ -230,7 +230,8 @@ async function playNextNote() {
 
 /* ------------------------------------------------------------ recording */
 
-const rec = { stream: null, ctx: null, analyser: null, recorder: null, chunks: [], t0: 0, frames: 0, voiced: 0, raf: 0, recognition: null, recognized: "" };
+const rec = { stream: null, ctx: null, analyser: null, recorder: null, chunks: [], t0: 0, frames: 0, voiced: 0, raf: 0,
+  recognition: null, recognized: "", interim: "", recError: "", peak: 0, floor: 1 };
 
 function pickMime() {
   if (!window.MediaRecorder) return "";
@@ -259,11 +260,18 @@ async function startRecording() {
   if (useBrowserSpeech()) {
     const R = browserRecognition();
     const r = new R();
-    r.lang = langMeta().tts; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
-    rec.recognized = "";
+    r.lang = langMeta().tts; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    rec.recognized = ""; rec.interim = ""; rec.recError = "";
     rec.t0 = performance.now();
-    r.onresult = (ev) => { for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) rec.recognized += " " + ev.results[i][0].transcript; };
-    r.onerror = () => {};
+    r.onresult = (ev) => {
+      let interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) rec.recognized += " " + ev.results[i][0].transcript;
+        else interim += ev.results[i][0].transcript;
+      }
+      rec.interim = interim;  // if the finger lifts before Chrome finalises, the interim words are still used
+    };
+    r.onerror = (ev) => { rec.recError = ev.error || "error"; };
     rec.recognition = r;
     try { r.start(); } catch (_) { /* already started */ }
     return;
@@ -286,7 +294,7 @@ async function startRecording() {
   // the finger may already have lifted while the permission prompt was open
   if (!$("mic").classList.contains("rec")) return;
 
-  rec.chunks = []; rec.frames = 0; rec.voiced = 0;
+  rec.chunks = []; rec.frames = 0; rec.voiced = 0; rec.peak = 0; rec.floor = 1;
   const mime = pickMime();
   rec.recorder = new MediaRecorder(rec.stream, mime ? { mimeType: mime } : undefined);
   rec.recorder.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
@@ -308,7 +316,11 @@ async function startRecording() {
       for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
       const rms = Math.sqrt(sum / buf.length);
       rec.frames += 1;
-      if (rms > 0.02) rec.voiced += 1;   // counts frames that carry speech, to reject silence/noise-only clips
+      // a frame "carries speech" when it is clearly above this mic's own background level,
+      // so quiet laptop mics and loud phone mics are judged fairly
+      rec.peak = Math.max(rec.peak, rms);
+      if (rms > 0.0005) rec.floor = Math.min(rec.floor, rms);
+      if (rms > Math.max(0.006, rec.floor * 3)) rec.voiced += 1;
       $("levelBar").style.width = Math.min(100, Math.round(rms * 400)) + "%";
       rec.raf = requestAnimationFrame(loop);
     };
@@ -330,8 +342,9 @@ async function stopRecording() {
     rec.recognition = null;
     const dur = performance.now() - rec.t0;
     await new Promise((res) => { r.onend = res; try { r.stop(); } catch (_) { res(); } setTimeout(res, 2500); });
-    const text = rec.recognized.trim();
-    if (dur < 500 || !text) return sayT("unclear");
+    const text = (rec.recognized.trim() || rec.interim.trim());
+    if (rec.recError === "not-allowed" || rec.recError === "service-not-allowed") return sayT("mic_perm");
+    if (dur < 500 || !text) { whyUnclear(dur, null, rec.recError || "no words"); return sayT("unclear"); }
     return handleText(text);
   }
   if (!rec.recorder) return;
@@ -347,7 +360,10 @@ async function stopRecording() {
   });
   if (!wasRecording) return;
   // push-to-talk noise guards, checked on the phone first so we don't waste data
-  if (durationMs < 500 || voicedRatio < 0.12 || blob.size < 1500) {
+  // only reject what is really too short or really silent; borderline clips go to the server
+  const silent = rec.peak < 0.012 && voicedRatio < 0.03;
+  if (durationMs < 500 || silent || blob.size < 1500) {
+    whyUnclear(durationMs, rec.peak, durationMs < 500 ? "too short" : "too quiet");
     return sayT("unclear");
   }
   if (!navigator.onLine) return saveVoiceNote(blob, durationMs, voicedRatio);
@@ -377,7 +393,7 @@ async function transcribe(blob, durationMs, voicedRatio) {
   fd.append("voiced_ratio", String(voicedRatio.toFixed(3)));
   fd.append("lang", CURRENT_LANG);
   const r = await api("/api/transcribe", { body: fd, timeout: 30000 });
-  if (r.unclear) { show(r.say, r.speak); return ""; }
+  if (r.unclear) { whyUnclear(durationMs, rec.peak, r.reason || "no words"); show(r.say, r.speak); return ""; }
   return r.text;
 }
 
@@ -390,6 +406,14 @@ async function saveVoiceNote(blob, durationMs, voicedRatio) {
     sayT("note_fail");
   }
   renderBanner();
+}
+
+/* one muted line under the prompt: why the recording was not used (duration, loudness, reason) */
+function whyUnclear(ms, peak, reason) {
+  const parts = [`⏱ ${(ms / 1000).toFixed(1)}s`];
+  if (peak !== null && peak !== undefined) parts.push(`🔊 ${Math.min(100, Math.round(peak * 400))}%`);
+  parts.push(reason);
+  $("heard").textContent = "(" + parts.join(" · ") + ")";
 }
 
 function setBusy(on, label) {
@@ -626,6 +650,7 @@ function renderHome() {
     const bal = s.balance_paise;
     const waitingTxt = [];
     if (s.disputed) waitingTxt.push(t("n_disputed", { n: s.disputed }));
+    if (s.below_min) waitingTxt.push("⚠️ " + t("n_below_min", { n: s.below_min }));
     if (s.no_reply) waitingTxt.push(t("n_noreply", { n: s.no_reply }));
     else if (s.waiting) waitingTxt.push(t("n_waiting", { n: s.waiting }));
     box.appendChild(h("div", { class: "card ccard", role: "button", tabindex: "0", onclick: (ev) => { if (!ev.target.closest("a,button")) openContractor(c.id); } },
@@ -738,6 +763,7 @@ async function openContractor(id) {
         e.reason === "accepted_dispute" ? t("accepted_label") : e.corrects_id ? t("fix_label") : null, `#${e.hash}`].filter(Boolean).join(" · ") }));
     if (e.responses.length > 1) box.appendChild(h("div", { class: "line2", text: t("changed_answer", { list: e.responses.map((r) => t(r.response === "confirm" ? "ans_yes" : "ans_no")).join(" → ") }) }));
     if (last && last.same_device) box.appendChild(h("div", { class: "warnline", text: t("same_device") }));
+    if (e.below_min && !old) box.appendChild(h("div", { class: "warnline", text: t("e_below_min", { min: rs(e.min_due), short: rs(e.min_short) }) }));
     if (e.status === "disputed" && last) {
       box.appendChild(h("div", { class: "versions" },
         h("div", { class: "version" }, h("b", { text: t("mine") }), entrySummary(e)),
@@ -765,6 +791,7 @@ async function openContractor(id) {
         h("div", {}, t("t_tay"), h("b", { text: rsPaise(s.wages_paise) })),
         h("div", {}, t("t_got"), h("b", { text: rsPaise(s.advances_paise + s.payments_paise) })),
         h("div", {}, t(s.balance_paise >= 0 ? "t_due" : "t_over"), h("b", { text: rsPaise(Math.abs(s.balance_paise)) }))),
+      s.min_short_paise ? h("div", { class: "warnline mt", text: t("min_short_total", { n: s.below_min, amt: rsPaise(s.min_short_paise) }) }) : null,
       h("div", { class: "row mt" },
         h("a", { class: "btn brand small", href: `/p/${c.proof_token}?lang=${CURRENT_LANG}`, target: "_blank", rel: "noopener" }, t("hisaab_pdf")),
         h("button", { class: "btn small", type: "button", onclick: () => { closeSheet(); askPhone(c); } }, c.phone ? `📞 ${c.phone}` : t("add_number"))),

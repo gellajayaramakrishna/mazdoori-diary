@@ -16,6 +16,8 @@ services:
       LLM_API_KEY: "${LLM_API_KEY:-}"
       LLM_BASE_URL: "${LLM_BASE_URL:-https://api.groq.com/openai/v1}"
       LLM_MODEL: "${LLM_MODEL:-llama-3.3-70b-versatile}"
+      MIN_DAILY_WAGE: "${MIN_DAILY_WAGE:-513.50}"
+      MIN_WAGE_NOTE: "${MIN_WAGE_NOTE:-Gujarat, unskilled work, 1 Oct 2026 to 31 Mar 2027}"
     volumes:
       - mazdoori-data:/app/data
     restart: unless-stopped

@@ -22,6 +22,7 @@ from copy import deepcopy
 from datetime import date, timedelta
 
 from . import messages as msg
+from . import minwage
 from .names import best_match, display_name
 from .parser import ADVANCE_KW, CANCEL_KW, HOUR_UNITS, NO_KW, PAY_VERBS, WAGE_KW, Extraction, _NAME_STOP, _set
 from .textnorm import canon, canon_tokens, tokens
@@ -283,6 +284,12 @@ def _next(state, ctx) -> dict:
     state["mode"], state["awaiting"], state["tries"] = "confirm", None, 0
     if intent == "log_work":
         text = msg.readback_work(d, today, d.get("is_new"), _LANG.get())
+        # below the legal minimum wage: say so before asking, but the worker still decides (it is his record)
+        floor = ctx.get("min_wage_paise", 0)
+        short = minwage.shortfall_paise("work", d.get("hours"), d.get("day_part"), round((d.get("wage") or 0) * 100), floor)
+        if short:
+            due = minwage.due_paise(d.get("hours"), d.get("day_part"), floor)
+            text = msg.join(_say("below_min", min=msg.money(due), short=msg.money(short)), text)
     else:
         text = msg.readback_payment(d, today, d.get("is_new"), _LANG.get())
     return _reply(state, "confirm", text, "yes_no")

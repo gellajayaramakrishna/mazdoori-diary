@@ -13,6 +13,18 @@ except ImportError:  # dotenv is optional at runtime
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _paise(name: str, default: str) -> int:
+    """A rupee amount like "513.50" from the environment, as whole paise (bad values fall back to the default)."""
+    for raw in (os.getenv(name, default), default):
+        try:
+            v = round(float(raw) * 100)
+            if v >= 0:
+                return v
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
 def _int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, default))
@@ -40,6 +52,11 @@ class Settings:
     max_hours: int = _int("MAX_HOURS", 16)
     no_reply_hours: int = _int("NO_REPLY_HOURS", 48)
     max_backdate_days: int = _int("MAX_BACKDATE_DAYS", 60)
+
+    # Legal minimum wage for one full day (0 turns the check off). Default: Gujarat, unskilled,
+    # 1 Oct 2026 to 31 Mar 2027, lowest zone (Rs 441 basic + Rs 72.50 special allowance).
+    min_daily_wage_paise: int = _paise("MIN_DAILY_WAGE", "513.50")
+    min_wage_note: str = os.getenv("MIN_WAGE_NOTE", "Gujarat, unskilled work, 1 Oct 2026 to 31 Mar 2027")
 
     # Fill demo data on startup when the database is empty (handy on Render free tier)
     seed_on_start: bool = os.getenv("SEED_ON_START", "0") == "1"

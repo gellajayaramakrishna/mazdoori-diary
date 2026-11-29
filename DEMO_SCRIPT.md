@@ -54,6 +54,10 @@ Back on the worker app, hold the mic:
 
 > "Every row has the date, hours, wage, advance, GPS and time it was spoken, and the contractor's reply. The disputed day shows both versions. Nothing can be deleted: corrections appear as new rows, and every entry is hash-chained, so the sheet itself says 'no tampering'. Print or save as PDF for a labour officer."
 
+> **Minimum wage.** Say **"Gupta ji ki site pe pura din, 300 tay"** → *"Dhyan dijiye: is kaam ki sarkari nyuntam mazdoori 513.50 rupaye hai. Yeh 213.50 rupaye kam hai…"* Then open **Gupta ji → Hisaab / PDF**: the 450-rupee day is marked ⚠ and the shortfall is totalled.
+
+> **Complaint letter.** On the proof sheet tap **📝 शिकायत पत्र** → a letter to the Labour Officer, already filled from the record. **Print / PDF** → page 1 is the letter, page 2 is the record. "From a voice note to a complaint a labour office can act on, in one tap."
+
 ### 1:35 – 1:50 · It doesn't break
 - Tap the mic very briefly → *"Awaaz saaf nahi aayi, thoda paas aakar dobara boliye."*
 - Type or say **"Sharma ji ki site pe pura din kaam kiya 5000 tay"** → *"Aapne 5,000 rupaye bola, sahi hai?"* (confirmed twice)

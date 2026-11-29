@@ -113,11 +113,12 @@ def seed(conn, today=None, token=DEMO_TOKEN):
                                "site": "Hinjewadi"}, f"seed-fix-{rnd.getrandbits(32):08x}", today)
     ledger.add_share(conn, g1b["id"], at=_at(today - timedelta(days=4), 19, 20))
     ledger.add_response(conn, g1b, "confirm", None, None, via="link", at=_at(today - timedelta(days=3), 9, 0))
+    # a full day agreed at 450: below the legal minimum wage, so the app flags it
     g2 = _entry(conn, ramesh, gupta, "work", today - timedelta(days=2), today, rnd,
-                "Gupta ji ki site pe aadha din, 300", day_part="half", wage=300)
+                "Gupta ji ki site pe pura din, 450 tay", day_part="full", wage=450)
     ledger.add_share(conn, g2["id"], at=_at(today - timedelta(days=2), 19, 0))
     g3 = _entry(conn, ramesh, gupta, "work", today - timedelta(days=2), today, rnd,
-                "Gupta ji ki site pe aadha din, 300", day_part="half", wage=300)
+                "Gupta ji ki site pe pura din, 450 tay", day_part="full", wage=450)
     ledger.cancel_entry(conn, ramesh["id"], g3["id"], f"seed-cancel-{rnd.getrandbits(32):08x}")
 
     # Suresh @ Sharma (same contractor phone -> shows up on Sharma's payroll page)

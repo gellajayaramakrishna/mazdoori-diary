@@ -153,7 +153,7 @@ def test_transcribe_guards(client):
     short = client.post("/api/transcribe", headers=H, data={"duration_ms": "300", "voiced_ratio": "0.9"},
                         files={"audio": ("a.webm", b"x" * 5000, "audio/webm")}).json()
     assert short["unclear"] and short["say"].startswith("Awaaz saaf nahi aayi")
-    silent = client.post("/api/transcribe", headers=H, data={"duration_ms": "3000", "voiced_ratio": "0.02"},
+    silent = client.post("/api/transcribe", headers=H, data={"duration_ms": "3000", "voiced_ratio": "0.01"},
                          files={"audio": ("a.webm", b"x" * 5000, "audio/webm")}).json()
     assert silent["unclear"]
     # no key configured in tests -> 503 so the phone falls back to typing / browser speech

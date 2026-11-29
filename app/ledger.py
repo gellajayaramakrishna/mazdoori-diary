@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
 from . import messages as msg
+from . import minwage
 from .config import settings
 from .db import write_lock
 from .money import fmt_rupees, rupees_to_paise
@@ -487,6 +488,8 @@ def view_entry(conn, e: dict, contractor: dict | None = None, now: datetime | No
     nxt = successor(conn, e["id"])
     shared = first_share(conn, e["id"])
     st = status_of(e, latest, bool(contractor["phone"]), shared, bool(nxt), now)
+    floor = settings.min_daily_wage_paise
+    short = minwage.shortfall_paise(e["kind"], e["hours"], e["day_part"], e["wage_paise"], floor)
     return {
         "id": e["id"], "kind": e["kind"], "date": e["work_date"], "date_label": short_date(e["work_date"]),
         "hours": e["hours"], "day_part": e["day_part"], "day_units": day_units(e),
@@ -499,6 +502,8 @@ def view_entry(conn, e: dict, contractor: dict | None = None, now: datetime | No
         "responses": [{"response": r["response"], "note": r["note"], "proposed": r["proposed"], "via": r["via"],
                        "same_device": bool(r["same_device"]), "at": r["created_at"]} for r in rs],
         "hash": e["hash"][:12], "contractor_id": e["contractor_id"], "contractor": contractor["name"],
+        "below_min": short > 0, "min_short": short / 100,
+        "min_due": minwage.due_paise(e["hours"], e["day_part"], floor) / 100 if short else None,
     }
 
 
@@ -530,6 +535,9 @@ def summarize(views: list[dict]) -> dict:
         "no_reply": sum(1 for v in active if v["status"] == "no_reply"),
         "confirmed": sum(1 for v in active if v["status"] == "confirmed"),
         "dots": [v["color"] for v in active][-14:],
+        # agreed below the legal minimum wage (active work entries only)
+        "below_min": sum(1 for v in work if v.get("below_min")),
+        "min_short_paise": sum(round(v.get("min_short", 0) * 100) for v in work),
     }
 
 
@@ -735,7 +743,8 @@ def proof_data(conn, proof_token: str, now=None) -> dict:
     chain_ok, _ = verify_chain(conn, c["worker_id"])
     return {"worker": worker, "contractor": {"name": c["name"], "phone": c["phone"]},
             "phone_history": phone_history(conn, c["id"]), "entries": det["entries"], "summary": det["summary"],
-            "chain_ok": chain_ok, "prepared_at": iso_utc(now), "lang": msg.norm_lang(worker.get("lang"))}
+            "chain_ok": chain_ok, "prepared_at": iso_utc(now), "lang": msg.norm_lang(worker.get("lang")),
+            "min_wage": settings.min_daily_wage_paise / 100, "min_wage_note": settings.min_wage_note}
 
 
 def payroll_data(conn, token: str, week_start: date, now=None) -> dict:
