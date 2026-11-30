@@ -18,6 +18,32 @@ Open **http://localhost:8000** and tap **"Demo dekhein"** to see two weeks of de
 - Data is kept in a Docker volume, so it survives restarts. `docker compose down -v` wipes it (demo data reloads on the next start).
 - On a laptop, hold the mic button or the **Space bar** to talk.
 
+## Environment variables and API keys
+
+All are optional. Put them in a `.env` file next to `docker-compose.yml` (copy `.env.example`); Docker Compose reads it automatically. `.env` is in `.gitignore`, so keys are never committed.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `STT_API_KEY` | *(empty)* | **API key** for speech-to-text. Empty: the app shows "Speech key not set" and uses the browser's own speech recognition or the text box. |
+| `STT_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible `/audio/transcriptions` endpoint. |
+| `STT_MODEL` | `whisper-large-v3` | Speech-to-text model. |
+| `LLM_API_KEY` | *(empty)* | **API key** for the language model. Empty: the app shows "LLM key not set" and the rule-based parser handles every sentence. |
+| `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible `/chat/completions` endpoint with JSON mode. |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Language model. If the provider has retired it, the app falls back to `openai/gpt-oss-120b` on its own. |
+| `LLM_TIMEOUT` | `8` | Seconds to wait for the language model before the rules answer alone. |
+| `MIN_DAILY_WAGE` | `513.50` | Legal minimum wage for one full day, in rupees (Gujarat, unskilled, 1 Oct 2026 to 31 Mar 2027). `0` turns the check off. |
+| `MIN_WAGE_NOTE` | `Gujarat, unskilled work, 1 Oct 2026 to 31 Mar 2027` | Where the rate comes from, printed on the proof sheet and complaint letter. |
+| `MAX_DAILY_WAGE` | `3000` | A day's wage above this is double-checked out loud. |
+| `MAX_HOURS` | `16` | More hours than this in a day is double-checked. |
+| `NO_REPLY_HOURS` | `48` | After this long with no answer from the contractor, an entry turns yellow. |
+| `MAX_BACKDATE_DAYS` | `60` | How far back an entry can be dated. |
+| `SEED_ON_START` | `1` in Docker Compose, `0` otherwise | Load the demo data when the database is empty. |
+| `DEMO_TOKEN` | `demo-ramesh-2026` | Login of the demo worker (`/?restore=demo-ramesh-2026`). |
+| `DB_PATH` | `/app/data/mazdoori.db` in Docker | SQLite file (kept in the `mazdoori-data` volume). |
+| `PUBLIC_BASE_URL` | *(empty)* | Force the address used inside WhatsApp links (otherwise taken from the request). |
+
+One free Groq key (console.groq.com) works for both `STT_API_KEY` and `LLM_API_KEY`.
+
 ---
 
 ## The problem
