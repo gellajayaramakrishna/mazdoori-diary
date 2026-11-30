@@ -252,3 +252,22 @@ def test_retired_model_falls_back_and_is_remembered(monkeypatch):
 def test_default_model_is_a_current_one():
     from app.config import settings
     assert "llama-3.3" not in settings.llm_model
+
+
+def test_named_question_answers_one_contractor_even_if_the_model_says_everyone(client, monkeypatch):
+    import dataclasses
+
+    from app import llm
+    from app import main as main_mod
+
+    H = new_worker(client)
+    log_work(client, H)
+    log_work(client, H, "Aaj Verma ji ki site pe 8 ghante kaam kiya, 600 tay hua")
+    # with the model on, it labels the question "who all owe me"
+    monkeypatch.setattr(main_mod, "settings", dataclasses.replace(main_mod.settings, llm_api_key="test"))
+    monkeypatch.setattr(llm, "extract", lambda *a, **k: {"intent": "query_all", "contractor": None})
+    r = say(client, H, "Sharma ji ka kitna baaki hai?")
+    assert r["action"] == "query" and r["say"].startswith("Sharma ji ka 300 baaki hai."), r["say"]
+    assert "Verma" not in r["say"]
+    r = say(client, H, "How much does Verma owe me?")
+    assert "Verma" in r["say"] and "Sharma" not in r["say"], r["say"]

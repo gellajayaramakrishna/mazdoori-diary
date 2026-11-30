@@ -162,3 +162,22 @@ def test_same_day_twice_is_questioned():
     assert r[1]["action"] == "confirm" and r[2]["action"] == "save"
     r = talk(["Aaj Sharma ji ki site pe pura din kaam kiya 500 tay", "nahi"], c)
     assert r[1]["action"] == "done"
+
+
+def test_named_balance_question_wins_over_a_model_saying_query_all():
+    from datetime import date as _d
+    from app.parser import parse
+    from app.understand import merge
+    known = [{"id": 1, "name": "Sharma", "name_key": "sarma"}, {"id": 2, "name": "Verma", "name_key": "barma"}]
+    today = _d(2026, 11, 30)
+    for text, who in [("Sharma ji ka kitna baaki hai?", "Sharma"), ("शर्मा जी का कितना बाकी है?", "Sharma"),
+                      ("How much does Verma owe me?", "Verma")]:
+        rules = parse(text, known, today)
+        for data in ({"intent": "query_all", "contractor": None}, {"intent": "query_all", "contractor": who},
+                     {"intent": "query_balance", "contractor": None}, {"intent": "query_balance", "contractor": who}):
+            ex = merge(rules, data, text, known, today)
+            assert ex.intent == "query_balance" and ex.contractor == who, (text, data, ex.intent, ex.contractor)
+    # with no name said, "everyone" stays everyone
+    text = "kis kis ka kitna baaki hai?"
+    ex = merge(parse(text, known, today), {"intent": "query_all", "contractor": None}, text, known, today)
+    assert ex.intent == "query_all" and ex.contractor is None

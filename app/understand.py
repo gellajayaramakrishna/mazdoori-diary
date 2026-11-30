@@ -128,6 +128,10 @@ def merge(rules: Extraction, data: dict | None, text: str, known: list[dict], to
         if v not in heard or (rule_v is not None and rule_v != v):
             unverified.append(fld)
         setattr(ex, fld, ex_val)
+    # a question that names one contractor is about that contractor, whatever label the model chose
+    # ("Sharma ji ka kitna baaki hai?" must not read out everyone's dues)
+    if ex.intent == "query_all" and (ex.contractor or rules.contractor):
+        ex.intent, ex.contractor = "query_balance", ex.contractor or rules.contractor
     # in a payment sentence, an advance/wage reading from the model is the paid amount
     if ex.intent == "payment" and ex.amount is None and rules.amount is not None:
         ex.amount = rules.amount

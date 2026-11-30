@@ -185,7 +185,7 @@ static/
   i18n.js                  every word the pages show, in 6 languages
   common.js, style.css, sw.js (offline shell), manifest.webmanifest, icon.svg
 scripts/seed.py            two weeks of realistic demo data
-tests/                     179 pytest tests (test_languages.py covers all six languages)
+tests/                     181 pytest tests (test_languages.py covers all six languages)
 ```
 
 ### Money

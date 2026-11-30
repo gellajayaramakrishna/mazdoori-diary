@@ -96,8 +96,11 @@ The sentence may be Hindi, Hinglish, Marathi, Gujarati, Telugu, Bengali or Engli
 Return ONLY a JSON object with these keys:
 "intent": one of "log_work", "payment", "query_balance", "query_week", "query_all", "hisaab", "unknown"
   log_work = he is recording a day of work; payment = a contractor paid him money (not an advance in a work sentence);
-  query_balance = asks how much one contractor owes; query_week = asks days worked this/last week;
-  query_all = asks who all still owe money; hisaab = wants the account/proof sheet sent or shown.
+  query_balance = asks how much ONE contractor owes, and a contractor name is said
+    ("Sharma ji ka kitna baaki hai?", "How much does Verma owe me?");
+  query_week = asks days worked this/last week;
+  query_all = asks about ALL contractors together and NO name is said ("kis kis ka baaki hai?", "kul kitna baaki hai?");
+  hisaab = wants the account/proof sheet sent or shown.
 "contractor": contractor's name in ROMAN script, without honorifics (ji, bhai, sahab, seth, saheb, garu, anna), or null
 "site": site/place name if said, else null
 "date_word": "today", "yesterday", "day_before_yesterday", a weekday in English, "N_days_ago", or null if not said
