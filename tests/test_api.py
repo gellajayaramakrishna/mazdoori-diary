@@ -191,3 +191,64 @@ def test_payroll_page_data(client):
     assert d["workers"][0]["worker"]["name"] == "Ramesh" and d["total_due_paise"] == 30000
     r = client.post(f"/api/payroll/{ptoken}/confirm", json={"contractor_id": saved["contractor"]["id"]}).json()
     assert r["confirmed"] == 1
+
+
+def test_price_tag_hundreds_from_speech_are_read_as_hundreds():
+    from app.llm import clean_transcript as c
+    assert c("Sharma site full day 5.00 agreed") == "Sharma site full day 500 agreed"
+    assert c("pura din, 8.00 rupaye tay, 2.00 advance.") == "pura din, 800 rupaye tay, 200 advance."
+    assert c("5:00 tay") == "500 tay" and c("5 00 tay") == "500 tay" and c("₹8.00.") == "₹800."
+    # real decimals, times and hours are left alone
+    for keep in ("512.50 tay", "500.00 tay", "1.00 lakh", "2.00 hazaar", "8.00 ghante", "8:00 baje", "9.00 am",
+                 "8 hours", "phone 98123 45678"):
+        assert c(keep) == keep
+
+
+def test_retired_model_falls_back_and_is_remembered(monkeypatch):
+    import json as _json
+    from app import llm
+    from app.config import settings
+
+    calls = []
+
+    class Resp:
+        def __init__(self, status, body):
+            self.status_code, self._body = status, body
+            self.text = body if isinstance(body, str) else _json.dumps(body)
+
+        def json(self):
+            return self._body
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            calls.append(json["model"])
+            if json["model"] == "llama-3.3-70b-versatile":
+                return Resp(400, '{"error":{"message":"The model `llama-3.3-70b-versatile` has been decommissioned",'
+                                 '"code":"model_decommissioned"}}')
+            assert json.get("reasoning_effort") == "low"
+            return Resp(200, {"choices": [{"message": {"content": '```json\n{"intent": "log_work", "wage": 500}\n```'}}]})
+
+    monkeypatch.setattr(llm.httpx, "Client", FakeClient)
+    monkeypatch.setattr(llm, "_working_model", None)
+    from dataclasses import replace
+    monkeypatch.setattr(llm, "settings", replace(settings, llm_api_key="test-key", llm_model="llama-3.3-70b-versatile"))
+    assert llm.settings.llm_enabled
+    assert llm.extract("Sharma site 500", []) == {"intent": "log_work", "wage": 500}
+    assert calls == ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]
+    calls.clear()
+    assert llm.extract("Sharma site 500", [])["wage"] == 500
+    assert calls == ["openai/gpt-oss-120b"]  # the dead model is not tried again
+
+
+def test_default_model_is_a_current_one():
+    from app.config import settings
+    assert "llama-3.3" not in settings.llm_model

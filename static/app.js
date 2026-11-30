@@ -90,6 +90,7 @@ function speak(text) {
 function sayT(key, vars, titleKey) { const m = ts(key, vars); show(m.say, m.speak, titleKey ? t(titleKey) : undefined); }
 
 function show(say, speakText, title) {
+  app.idle = false;
   $("prompt").textContent = say || "";
   if (title) $("talkTitle").textContent = title;
   speak(speakText || "");
@@ -632,6 +633,7 @@ async function loadHome() {
     try { app.home = JSON.parse(localStorage.getItem(LS.home) || "null"); } catch (_) { app.home = null; }
   }
   renderHome();
+  if (app.idle && app.mode === "talk" && !app.dstate) setIdlePrompt();  // the name is known now
 }
 
 function renderHome() {
@@ -650,7 +652,6 @@ function renderHome() {
     const bal = s.balance_paise;
     const waitingTxt = [];
     if (s.disputed) waitingTxt.push(t("n_disputed", { n: s.disputed }));
-    if (s.below_min) waitingTxt.push("⚠️ " + t("n_below_min", { n: s.below_min }));
     if (s.no_reply) waitingTxt.push(t("n_noreply", { n: s.no_reply }));
     else if (s.waiting) waitingTxt.push(t("n_waiting", { n: s.waiting }));
     box.appendChild(h("div", { class: "card ccard", role: "button", tabindex: "0", onclick: (ev) => { if (!ev.target.closest("a,button")) openContractor(c.id); } },
@@ -904,13 +905,21 @@ function chooseLang(code, greet) {
   if (app.token) api("/api/me/lang", { body: { lang: CURRENT_LANG } }).catch(() => {});
   renderBanner();
   renderHome();
-  if (greet) speak(langMeta().hello);
+  if (greet) speak(`${greeting().speak}! ` + ts("example").speak);
+}
+
+/* the resting prompt on the home screen: time-of-day greeting with the worker's name, then an example */
+function setIdlePrompt() {
+  const name = app.home && app.home.worker ? app.home.worker.name : "";
+  const g = greeting().say;
+  $("prompt").textContent = (name ? `${g}, ${withHon(name)}! ` : `${g}! `) + t("example");
+  app.idle = true;
 }
 
 /* text that lives in index.html */
 function applyStaticText() {
   $("talkTitle").textContent = t(app.mode === "name" ? "title_start" : "title_talk");
-  if (app.mode === "talk" && !app.dstate) $("prompt").textContent = t("example");
+  if (app.mode === "talk" && !app.dstate) setIdlePrompt();
   $("typeInput").placeholder = t(app.mode === "name" ? "ph_myname" : app.mode === "phone" ? "ph_phone" : "ph_default");
   $("listTitle").textContent = t("my_contractors");
   micIdle();
@@ -930,10 +939,10 @@ function showLanguagePicker() {
     document.querySelector(".miczone").classList.remove("hidden");
     $("typebox").classList.remove("hidden");
     app.mode = "talk";
-    chooseLang(l.code, true);
+    chooseLang(l.code, !!app.token);  // a new worker is greeted once, by the name question
     $("panel").textContent = "";
     if (!app.token) showOnboarding();
-    else { $("listSection").classList.remove("hidden"); resetConvo(); $("prompt").textContent = t("example"); loadHome(); }
+    else { $("listSection").classList.remove("hidden"); resetConvo(); setIdlePrompt(); loadHome(); }
   } }, h("span", { class: "native", text: l.native }), h("span", { class: "eng", text: l.english }))));
   $("panel").replaceChildren(grid);
 }
@@ -945,7 +954,7 @@ function showOnboarding() {
   $("listSection").classList.add("hidden");
   $("who").textContent = "";
   $("panel").textContent = "";
-  sayT("welcome", null, "title_start");
+  sayT("welcome", { g: greeting() }, "title_start");
   $("typeInput").placeholder = t("ph_myname");
   if (app.config.demo_token) {
     $("panel").appendChild(h("button", { class: "btn ghost mt", type: "button", style: { width: "100%" }, onclick: () => {

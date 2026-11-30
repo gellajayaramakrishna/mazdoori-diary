@@ -284,10 +284,12 @@ def _next(state, ctx) -> dict:
     state["mode"], state["awaiting"], state["tries"] = "confirm", None, 0
     if intent == "log_work":
         text = msg.readback_work(d, today, d.get("is_new"), _LANG.get())
-        # below the legal minimum wage: say so before asking, but the worker still decides (it is his record)
+        # below the legal minimum wage: said once, when a new contractor's rate is first set, so the worker
+        # knows before he settles into it. After that it is not repeated on every entry (the proof sheet
+        # still marks every low day). The worker still decides: it is his record.
         floor = ctx.get("min_wage_paise", 0)
         short = minwage.shortfall_paise("work", d.get("hours"), d.get("day_part"), round((d.get("wage") or 0) * 100), floor)
-        if short:
+        if short and d.get("is_new"):
             due = minwage.due_paise(d.get("hours"), d.get("day_part"), floor)
             text = msg.join(_say("below_min", min=msg.money(due), short=msg.money(short)), text)
     else:

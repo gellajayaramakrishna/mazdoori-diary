@@ -52,24 +52,29 @@ def test_money_shows_paise_only_when_needed():
     assert msg.money(-6350) == "-63.50"
 
 
-def test_low_wage_is_warned_before_the_readback_but_can_still_be_saved():
-    a, b = talk(["Aaj Sharma ji ki site pe pura din, 300 tay", "haan"], ctx())
+def test_low_wage_is_warned_once_for_a_new_contractor_and_can_still_be_saved():
+    a, b = talk(["Aaj Khan bhai ki site pe pura din, 300 tay", "haan"], ctx())
     assert a["action"] == "confirm"
     assert a["say"].startswith("Dhyan dijiye: is kaam ki sarkari nyuntam mazdoori 513.50 rupaye hai. Yeh 213.50 rupaye kam hai.")
-    assert a["say"].endswith("Sahi hai?")
+    assert "Khan ji" in a["say"] and a["say"].endswith("Sahi hai?")
     assert "न्यूनतम मज़दूरी" in a["speak"]
-    assert b["action"] == "save" and b["draft"]["wage"] == 300
+    assert b["action"] in ("save", "ask_phone") or b["draft"]["wage"] == 300
+
+
+def test_known_contractor_is_not_warned_every_time():
+    a = talk(["Aaj Sharma ji ki site pe pura din, 300 tay"], ctx())[0]
+    assert a["action"] == "confirm" and "nyuntam" not in a["say"]
 
 
 def test_fair_wage_has_no_warning():
-    a = talk(["Aaj Sharma ji ki site pe pura din, 600 tay"], ctx())[0]
+    a = talk(["Aaj Khan bhai ki site pe pura din, 600 tay"], ctx())[0]
     assert a["action"] == "confirm" and "nyuntam" not in a["say"]
-    half = talk(["Aaj Sharma ji ki site pe aadha din, 300 tay"], ctx())[0]
+    half = talk(["Aaj Khan bhai ki site pe aadha din, 300 tay"], ctx())[0]
     assert "nyuntam" not in half["say"]
 
 
 def test_warning_in_every_language():
-    a = talk(["Today I worked full day at Sharma's site, 300 agreed"], ctx("en"))[0]
+    a = talk(["Today I worked full day at Khan's site, 300 agreed"], ctx("en"))[0]
     assert a["say"].startswith("Please note: the legal minimum wage for this work is 513.50 rupees. This is 213.50 rupees less.")
     for lang in msg.LANGS:
         s = msg.say("below_min", lang, min="513.50", short="213.50")

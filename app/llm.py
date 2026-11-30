@@ -7,6 +7,7 @@ so the demo never breaks because an API is slow or down.
 """
 import json
 import logging
+import re
 
 import httpx
 
@@ -28,6 +29,23 @@ HALLUCINATIONS = {
 }
 
 
+# Speech-to-text often writes a spoken "five hundred" / "paanch sau" like a price tag or a clock time:
+# "5.00", "5:00", "5 00". Read literally that is 5 rupees (or 0), which no day's wage ever is.
+# So 1-2 digits followed by ".00" / ":00" / " 00" become hundreds, unless an hour/time word follows
+# ("8.00 ghante", "8:00 baje" stay as they are).
+_TIME_WORDS = (r"(?:ghante|ghanta|ghante|hours?|hrs?|baje|am|pm|o'?clock|बजे|घंटे|घंटा|గంటలు|గంట|तास|વાગ્યે|કલાક|"
+               r"ঘণ্টা|টায়|minutes?|mins?|minute|मिनट|"
+               # a multiplier after it means the decimal is real: "1.00 lakh", "2.00 hazaar"
+               r"lakh|lac|lakhs|hazaar|hazar|hajar|thousand|k|crore|sau|hundred|लाख|हज़ार|हजार|सौ)")
+_HUNDREDS = re.compile(r"(?<![\d.,:])(\d{1,2})\s?[.:]\s?00(?!\d)(?![.,:]\d)(?!\s*" + _TIME_WORDS + r"\b)", re.I)
+_SPACED_HUNDREDS = re.compile(r"(?<![\d.,:])(\d{1,2}) 00(?!\d)(?![.,:]\d)(?!\s*" + _TIME_WORDS + r"\b)", re.I)
+
+
+def fix_spoken_hundreds(t: str) -> str:
+    t = _HUNDREDS.sub(lambda m: str(int(m.group(1)) * 100), t)
+    return _SPACED_HUNDREDS.sub(lambda m: str(int(m.group(1)) * 100), t)
+
+
 def clean_transcript(text: str | None) -> str:
     if not text:
         return ""
@@ -35,7 +53,7 @@ def clean_transcript(text: str | None) -> str:
     low = t.lower().strip(" .!?।")
     if t.lower() in HALLUCINATIONS or low in HALLUCINATIONS or not any(ch.isalnum() for ch in t):
         return ""
-    return t
+    return fix_spoken_hundreds(t)
 
 
 # One example sentence per language. It is only a spelling/vocabulary hint; the language is never forced,
@@ -95,12 +113,15 @@ Rules: NEVER guess. If a value was not said, use null. Convert number words to d
 "kal" means yesterday. Known contractor names (prefer these spellings if one matches): {known}"""
 
 
-def extract(text: str, known_names: list[str]) -> dict | None:
-    """Ask the language model for structured fields. None on any failure."""
-    if not settings.llm_enabled:
-        return None
-    payload = {
-        "model": settings.llm_model,
+# Groq retired llama-3.3-70b-versatile on 16 Aug 2026 and points to gpt-oss-120b. Model names are a config
+# value, but providers retire them, so a retired or unknown model falls back to this one on its own.
+FALLBACK_MODEL = "openai/gpt-oss-120b"
+_working_model: str | None = None  # remembered after the first success, so a dead model is not retried each time
+
+
+def _payload(model: str, text: str, known_names: list[str]) -> dict:
+    p = {
+        "model": model,
         "temperature": 0,
         "response_format": {"type": "json_object"},
         "messages": [
@@ -108,19 +129,57 @@ def extract(text: str, known_names: list[str]) -> dict | None:
             {"role": "user", "content": text},
         ],
     }
+    if "gpt-oss" in model:
+        p["reasoning_effort"] = "low"  # a short extraction: keep it quick
+    return p
+
+
+def _json_object(content: str | None) -> dict | None:
+    if not content:
+        return None
+    content = content.strip()
+    try:
+        data = json.loads(content)
+    except ValueError:  # tolerate a fenced or wrapped reply
+        a, b = content.find("{"), content.rfind("}")
+        if a < 0 or b <= a:
+            return None
+        data = json.loads(content[a:b + 1])
+    return data if isinstance(data, dict) else None
+
+
+def _model_gone(status: int, body: str) -> bool:
+    low = body.lower()
+    return status in (400, 404) and ("model" in low and any(w in low for w in
+        ("decommission", "deprecat", "not found", "does not exist", "not supported", "no longer", "retired", "unknown")))
+
+
+def extract(text: str, known_names: list[str]) -> dict | None:
+    """Ask the language model for structured fields. None on any failure."""
+    global _working_model
+    if not settings.llm_enabled:
+        return None
+    models = [_working_model or settings.llm_model]
+    if FALLBACK_MODEL not in models:
+        models.append(FALLBACK_MODEL)
     try:
         with httpx.Client(timeout=settings.llm_timeout) as client:
-            r = client.post(
-                f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-                json=payload,
-            )
-        if r.status_code != 200:
-            log.warning("extract failed: %s %s", r.status_code, r.text[:200])
-            return None
-        content = r.json()["choices"][0]["message"]["content"]
-        data = json.loads(content)
-        return data if isinstance(data, dict) else None
+            for model in models:
+                r = client.post(
+                    f"{settings.llm_base_url.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+                    json=_payload(model, text, known_names),
+                )
+                if r.status_code == 200:
+                    data = _json_object(r.json()["choices"][0]["message"].get("content"))
+                    if data is not None:
+                        _working_model = model
+                    return data
+                if _model_gone(r.status_code, r.text):
+                    log.warning("model %s is not available, trying the next one", model)
+                    continue
+                log.warning("extract failed: %s %s", r.status_code, r.text[:200])
+                return None
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         log.warning("extract error: %s", exc)
-        return None
+    return None

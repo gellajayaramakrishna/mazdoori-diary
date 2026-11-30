@@ -91,11 +91,11 @@ const W = {
     check_p: "Har entry pichhli entry se jodi hai. Koi chupke se badle toh yahan pata chal jayega.",
     check_btn: "Jaanch karo", check_ok: "✅ Saari entries sahi hain, kisi ne nahi chhedi.", check_bad: "❌ Entry #{id} se gadbad hai.",
     stt_server: "Awaaz: server pe samjhi jati hai.", stt_phone: "Awaaz: phone ki apni speech se (server band).",
-    welcome: ["Namaste! Apna naam boliye ya neeche likhiye.", "नमस्ते! अपना नाम बोलिए या नीचे लिखिए।"],
+    welcome: ["{g}! Apna naam boliye ya neeche likhiye.", "{g}! अपना नाम बोलिए या नीचे लिखिए।"],
     demo_btn: "👀 Demo dekhein (Ramesh ka hisaab)",
     name_unclear: ["Naam samajh nahi aaya, dobara boliye.", "नाम समझ नहीं आया, दोबारा बोलिए।"],
     starting: "Shuru kar rahe hain…",
-    hello: ["Namaste {name} ji! Ab mic dabaake apna kaam boliye.", "नमस्ते {name} जी! अब माइक दबाकर अपना काम बोलिए।"],
+    hello: ["Shukriya {name} ji! Ab mic dabaake apna kaam boliye.", "शुक्रिया {name} जी! अब माइक दबाकर अपना काम बोलिए।"],
     first_net: "Pehli baar internet chahiye. Internet chalu karke dobara boliye.", wapas: "Wapas",
     lang_changed: "Bhasha badal di ✓",
   },
@@ -167,9 +167,9 @@ const W = {
     check_t: "🧾 Record check", check_p: "Every entry is linked to the one before it. If anyone changes one secretly, it shows up here.",
     check_btn: "Check now", check_ok: "✅ All entries are intact. Nobody has tampered with them.", check_bad: "❌ Problem found at entry #{id}.",
     stt_server: "Voice: understood on the server.", stt_phone: "Voice: using the phone's own speech (server key not set).",
-    welcome: "Hello! Say your name or type it below.", demo_btn: "👀 See the demo (Ramesh's record)",
+    welcome: "{g}! Say your name or type it below.", demo_btn: "👀 See the demo (Ramesh's record)",
     name_unclear: "Didn't catch the name, please say it again.", starting: "Starting…",
-    hello: "Hello {name}! Now hold the mic and say your work.",
+    hello: "Thanks, {name}! Now hold the mic and say your work.",
     first_net: "Internet is needed the first time. Turn it on and try again.", wapas: "Back",
     lang_changed: "Language changed ✓",
   },
@@ -241,9 +241,9 @@ const W = {
     check_t: "🧾 లెక్క తనిఖీ", check_p: "ప్రతి ఎంట్రీ ముందు ఎంట్రీతో జోడించి ఉంటుంది. ఎవరైనా రహస్యంగా మార్చితే ఇక్కడ తెలుస్తుంది.",
     check_btn: "తనిఖీ చేయండి", check_ok: "✅ అన్ని ఎంట్రీలు సరిగ్గా ఉన్నాయి, ఎవరూ మార్చలేదు.", check_bad: "❌ ఎంట్రీ #{id} దగ్గర సమస్య ఉంది.",
     stt_server: "వాయిస్: సర్వర్‌లో అర్థం చేసుకుంటుంది.", stt_phone: "వాయిస్: ఫోన్ సొంత గుర్తింపు (సర్వర్ కీ లేదు).",
-    welcome: "నమస్తే! మీ పేరు చెప్పండి లేదా కింద టైప్ చేయండి.", demo_btn: "👀 డెమో చూడండి (రమేష్ లెక్క)",
+    welcome: "{g}! మీ పేరు చెప్పండి లేదా కింద టైప్ చేయండి.", demo_btn: "👀 డెమో చూడండి (రమేష్ లెక్క)",
     name_unclear: "పేరు అర్థం కాలేదు, మళ్ళీ చెప్పండి.", starting: "మొదలుపెడుతున్నాం…",
-    hello: "నమస్తే {name} గారు! ఇప్పుడు మైక్ నొక్కి మీ పని చెప్పండి.",
+    hello: "ధన్యవాదాలు {name} గారు! ఇప్పుడు మైక్ నొక్కి మీ పని చెప్పండి.",
     first_net: "మొదటిసారి ఇంటర్నెట్ కావాలి. ఆన్ చేసి మళ్ళీ ప్రయత్నించండి.", wapas: "వెనక్కి",
     lang_changed: "భాష మార్చాం ✓",
   },
@@ -315,9 +315,9 @@ const W = {
     check_t: "🧾 हिशोब तपासणी", check_p: "प्रत्येक नोंद आधीच्या नोंदीशी जोडलेली आहे. कोणी गुपचूप बदललं तर इथे कळेल.",
     check_btn: "तपासा", check_ok: "✅ सगळ्या नोंदी बरोबर आहेत, कोणी बदलल्या नाहीत.", check_bad: "❌ नोंद #{id} पाशी गडबड आहे.",
     stt_server: "आवाज: सर्व्हरवर समजला जातो.", stt_phone: "आवाज: फोनची स्वतःची ओळख (सर्व्हर की नाही).",
-    welcome: "नमस्कार! तुमचं नाव सांगा किंवा खाली लिहा.", demo_btn: "👀 डेमो पाहा (रमेशचा हिशोब)",
+    welcome: "{g}! तुमचं नाव सांगा किंवा खाली लिहा.", demo_btn: "👀 डेमो पाहा (रमेशचा हिशोब)",
     name_unclear: "नाव समजलं नाही, पुन्हा सांगा.", starting: "सुरू करत आहोत…",
-    hello: "नमस्कार {name} जी! आता माइक दाबून तुमचं काम सांगा.",
+    hello: "धन्यवाद {name} जी! आता माइक दाबून तुमचं काम सांगा.",
     first_net: "पहिल्यांदा इंटरनेट लागेल. सुरू करून पुन्हा प्रयत्न करा.", wapas: "मागे",
     lang_changed: "भाषा बदलली ✓",
   },
@@ -389,9 +389,9 @@ const W = {
     check_t: "🧾 હિસાબની તપાસ", check_p: "દરેક એન્ટ્રી આગળની એન્ટ્રી સાથે જોડાયેલી છે. કોઈ છુપી રીતે બદલે તો અહીં ખબર પડશે.",
     check_btn: "તપાસો", check_ok: "✅ બધી એન્ટ્રી બરાબર છે, કોઈએ બદલી નથી.", check_bad: "❌ એન્ટ્રી #{id} પાસે ગડબડ છે.",
     stt_server: "અવાજ: સર્વર પર સમજાય છે.", stt_phone: "અવાજ: ફોનની પોતાની ઓળખ (સર્વર કી નથી).",
-    welcome: "નમસ્તે! તમારું નામ બોલો અથવા નીચે લખો.", demo_btn: "👀 ડેમો જુઓ (રમેશનો હિસાબ)",
+    welcome: "{g}! તમારું નામ બોલો અથવા નીચે લખો.", demo_btn: "👀 ડેમો જુઓ (રમેશનો હિસાબ)",
     name_unclear: "નામ સમજાયું નહીં, ફરી બોલો.", starting: "શરૂ કરી રહ્યા છીએ…",
-    hello: "નમસ્તે {name} જી! હવે માઇક દબાવીને તમારું કામ બોલો.",
+    hello: "આભાર {name} જી! હવે માઇક દબાવીને તમારું કામ બોલો.",
     first_net: "પહેલી વાર ઇન્ટરનેટ જોઈએ. ચાલુ કરીને ફરી પ્રયત્ન કરો.", wapas: "પાછા",
     lang_changed: "ભાષા બદલી ✓",
   },
@@ -463,9 +463,9 @@ const W = {
     check_t: "🧾 হিসাব যাচাই", check_p: "প্রতিটি এন্ট্রি আগেরটির সঙ্গে জোড়া। কেউ গোপনে বদলালে এখানে ধরা পড়বে।",
     check_btn: "যাচাই করুন", check_ok: "✅ সব এন্ট্রি ঠিক আছে, কেউ বদলায়নি।", check_bad: "❌ এন্ট্রি #{id}-এ গোলমাল আছে।",
     stt_server: "ভয়েস: সার্ভারে বোঝা হয়।", stt_phone: "ভয়েস: ফোনের নিজস্ব চেনা (সার্ভার কী নেই)।",
-    welcome: "নমস্কার! আপনার নাম বলুন বা নিচে লিখুন।", demo_btn: "👀 ডেমো দেখুন (রমেশের হিসাব)",
+    welcome: "{g}! আপনার নাম বলুন বা নিচে লিখুন।", demo_btn: "👀 ডেমো দেখুন (রমেশের হিসাব)",
     name_unclear: "নাম বুঝতে পারিনি, আবার বলুন।", starting: "শুরু করছি…",
-    hello: "নমস্কার {name} বাবু! এবার মাইক টিপে আপনার কাজ বলুন।",
+    hello: "ধন্যবাদ {name} বাবু! এবার মাইক টিপে আপনার কাজ বলুন।",
     first_net: "প্রথমবার ইন্টারনেট লাগবে। চালু করে আবার চেষ্টা করুন।", wapas: "ফিরে যান",
     lang_changed: "ভাষা বদলানো হলো ✓",
   },
@@ -691,6 +691,30 @@ const C = {
 
 let CURRENT_LANG = "hi";
 function setLang(code) { CURRENT_LANG = LANG_CODES.includes(code) ? code : "hi"; document.documentElement.lang = CURRENT_LANG; }
+/* "Good morning / afternoon / evening" by the clock in India (Asia/Kolkata), whatever the phone's time zone. */
+const GREET = {
+  hi: [["Good morning", "गुड मॉर्निंग"], ["Good afternoon", "गुड आफ़्टरनून"], ["Good evening", "गुड ईवनिंग"]],
+  en: ["Good morning", "Good afternoon", "Good evening"],
+  te: ["శుభోదయం", "శుభ మధ్యాహ్నం", "శుభ సాయంత్రం"],
+  mr: ["सुप्रभात", "शुभ दुपार", "शुभ संध्याकाळ"],
+  gu: ["સુપ્રભાત", "શુભ બપોર", "શુભ સાંજ"],
+  bn: ["সুপ্রভাত", "শুভ দুপুর", "শুভ সন্ধ্যা"],
+};
+function istHour(now) {
+  try {
+    return Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now || new Date()));
+  } catch (_) {
+    const d = now || new Date();  // very old browsers: UTC + 5:30 by hand
+    return Math.floor(((d.getUTCHours() * 60 + d.getUTCMinutes() + 330) % 1440) / 60);
+  }
+}
+function greeting(code, now) {
+  const hr = istHour(now);
+  const part = hr >= 4 && hr < 12 ? 0 : hr >= 12 && hr < 17 ? 1 : 2;
+  const v = (GREET[code || CURRENT_LANG] || GREET.en)[part];
+  return Array.isArray(v) ? { say: v[0], speak: v[1] } : { say: v, speak: v };
+}
+
 function langMeta(code) { return LANGS.find((l) => l.code === (code || CURRENT_LANG)) || LANGS[0]; }
 
 function fill(s, vars) {
@@ -705,7 +729,10 @@ function t(key, vars) { const v = pick(W, key); return fill(Array.isArray(v) ? v
 /* worker UI: {say, speak} for things that are also read aloud */
 function ts(key, vars) {
   const v = pick(W, key);
-  return Array.isArray(v) ? { say: fill(v[0], vars), speak: fill(v[1], vars) } : { say: fill(v, vars), speak: fill(v, vars) };
+  // a value can itself be {say, speak} (e.g. the greeting): each half goes to its own side
+  const side = (k) => (vars ? Object.fromEntries(Object.entries(vars).map(([n, x]) => [n, x && typeof x === "object" ? x[k] : x])) : vars);
+  const vs = side("say"), vk = side("speak");
+  return Array.isArray(v) ? { say: fill(v[0], vs), speak: fill(v[1], vk) } : { say: fill(v, vs), speak: fill(v, vk) };
 }
 /* contractor pages / proof sheet */
 function tc(key, vars) { return fill(pick(C, key), vars); }

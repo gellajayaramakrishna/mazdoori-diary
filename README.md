@@ -58,7 +58,7 @@ The contractor also gets something: a **weekly payroll page** with every worker 
 | Spoken read-back + Haan/Nahi (spoken or tapped) | browser `speechSynthesis` in Hindi |
 | Ask questions | "Sharma ji ka kitna baaki hai?" · "Is hafte kitne din kaam kiya?" · "Kaun kaun paisa dena baaki hai?" |
 | Proof sheet | "Hisaab bhejo" → one printable page per contractor, save as PDF from the print dialog |
-| Minimum wage check | if the agreed rate is below the legal minimum, the read-back says so out loud ("legal minimum for this work is 513.50 rupees, this is 213.50 less") before Haan/Nahi; the worker still decides. Flagged rows and the total shortfall appear on the contractor card and the proof sheet |
+| Minimum wage check | when a new contractor's rate is below the legal minimum, the read-back says so once, out loud ("legal minimum for this work is 513.50 rupees, this is 213.50 less") before Haan/Nahi; the worker still decides. It is not repeated on every entry: every low day is still marked in the contractor's detail and on the proof sheet, with the total shortfall |
 | Complaint letter | one tap on the proof sheet: a letter to the Labour Officer in English, filled from the record (days, agreed, received, due, minimum-wage shortfall, online link, tamper check). Printing gives the letter as page 1 and the record as the attachment |
 | First time a contractor appears | asks "Sharma ji ka number boliye" (spoken digits work: "nau aath saat…") |
 | Fix mistakes | tap a field on the read-back card, or say "nahi, advance 300 tha" |
@@ -185,7 +185,7 @@ static/
   i18n.js                  every word the pages show, in 6 languages
   common.js, style.css, sw.js (offline shell), manifest.webmanifest, icon.svg
 scripts/seed.py            two weeks of realistic demo data
-tests/                     175 pytest tests (test_languages.py covers all six languages)
+tests/                     179 pytest tests (test_languages.py covers all six languages)
 ```
 
 ### Money

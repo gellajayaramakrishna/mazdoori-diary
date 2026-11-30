@@ -1,6 +1,6 @@
 /* Keeps the app shell available with no internet, so a worker can still open the app,
    record a voice note and queue entries. API calls are never cached. */
-const CACHE = "mazdoori-shell-v4";
+const CACHE = "mazdoori-shell-v5";
 const SHELL = ["/", "/static/style.css", "/static/common.js", "/static/i18n.js", "/static/app.js", "/static/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
