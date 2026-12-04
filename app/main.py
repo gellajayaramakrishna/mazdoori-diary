@@ -5,6 +5,7 @@ import re
 from contextlib import asynccontextmanager
 from datetime import date
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import Depends, FastAPI, File, Form, Header, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -210,7 +211,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.post("/api/transcribe")
     async def transcribe(request: Request, audio: UploadFile = File(...), duration_ms: int = Form(0),
-                         voiced_ratio: float = Form(1.0), lang: str = Form(""), worker=Depends(current_worker)):
+                         voiced_ratio: float = Form(1.0), lang: str = Form(""), worker=Depends(current_worker),
+                         conn=Depends(get_conn)):
         lang = msg.norm_lang(lang or req_lang(request))
         limit("stt", str(worker["id"]), 60, 60)
         data = await audio.read(MAX_AUDIO_BYTES + 1)
@@ -226,7 +228,11 @@ def create_app(db_path: str | None = None) -> FastAPI:
             raise ledger.LedgerError("too_long", "Chhota bolkar dobara koshish kijiye.", 413)
         if not settings.stt_enabled:
             raise ledger.LedgerError("stt_off", msg.text("stt_off", lang), 503)
-        text = llm.transcribe(data, audio.filename or "audio.webm", audio.content_type or "audio/webm", lang)
+        # the worker's own contractors go to speech-to-text as spelling hints (most recent first)
+        names = [c["name"] for c in ledger.list_contractors(conn, worker["id"])]
+        # the network call runs off the event loop, so one slow transcription never stalls other requests
+        text = await run_in_threadpool(llm.transcribe, data, audio.filename or "audio.webm",
+                                       audio.content_type or "audio/webm", lang, names)
         if text is None:
             raise ledger.LedgerError("stt_failed", "Awaaz samajhne wala server nahi mila. Dobara boliye ya likhiye.", 502)
         if not text:

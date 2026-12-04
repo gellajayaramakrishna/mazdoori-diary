@@ -15,13 +15,12 @@ from .config import settings
 
 log = logging.getLogger("mazdoori.llm")
 
-# Vocabulary hint for the transcriber. Helps it spell Hinglish wage words consistently.
-STT_PROMPT = (
-    "Mazdoori diary. Aaj Sharma ji ki site pe 8 ghante kaam kiya, 500 rupaye tay hua, 200 advance mila. "
-    "Verma sahab ne 1500 diye. Kitna baaki hai? Hisaab bhejo. Haan. Nahi."
-)
+# Speech-to-text hint: a short word list, never a full sentence. Whisper treats the hint as "what was said
+# just before", and with a short clip it can copy a similar-looking sentence from it instead of listening
+# ("Gupta ji ka kitna baaki hai" coming back as an example's "Verma ... Kitna baaki hai?"). A bare list of
+# words plus the worker's own contractor names gives the spelling help without anything to copy.
+STT_PROMPT = "Mazdoori diary: ghante, pura din, aadha din, tay, advance, diye, baaki, hisaab, haan, nahi."
 
-# Whisper-style models invent these on silence or noise. Treat them as "no speech".
 HALLUCINATIONS = {
     "", "you", "thank you", "thank you.", "thanks for watching", "thanks for watching!", "bye", "bye.",
     "subtitles by the amara.org community", "please subscribe", "धन्यवाद", "धन्यवाद।", "शुक्रिया",
@@ -56,36 +55,78 @@ def clean_transcript(text: str | None) -> str:
     return fix_spoken_hundreds(t)
 
 
-# One example sentence per language. It is only a spelling/vocabulary hint; the language is never forced,
-# because workers switch languages mid-sentence.
+# One short word list per language (see STT_PROMPT for why it is not a sentence).
 STT_PROMPTS = {
     "hi": STT_PROMPT,
-    "en": "Mazdoori diary. Today I worked 8 hours at Sharma's site, 500 rupees agreed, 200 advance. Verma paid 1500.",
-    "te": "మజ్దూరీ డైరీ. ఈ రోజు శర్మ గారి సైట్‌లో 8 గంటలు పని చేశాను, 500 కూలి, 200 అడ్వాన్స్. వర్మ గారు 1500 ఇచ్చారు.",
-    "mr": "मजुरी डायरी. आज शर्मा जींच्या साईटवर 8 तास काम केलं, 500 ठरले, 200 ॲडव्हान्स मिळाला. वर्मा जींनी 1500 दिले.",
-    "gu": "મજૂરી ડાયરી. આજે શર્મા જીની સાઇટ પર 8 કલાક કામ કર્યું, 500 નક્કી, 200 એડવાન્સ મળ્યો. વર્મા જીએ 1500 આપ્યા.",
-    "bn": "মজুরি ডায়েরি। আজ শর্মা বাবুর সাইটে 8 ঘণ্টা কাজ করেছি, 500 টাকা ঠিক, 200 অ্যাডভান্স। বর্মা বাবু 1500 দিয়েছেন।",
+    "en": "Work diary: hours, full day, half day, agreed, advance, paid, pending, account, yes, no.",
+    "te": "మజ్దూరీ డైరీ: గంటలు, పూర్తి రోజు, సగం రోజు, కూలి, అడ్వాన్స్, ఇచ్చారు, బాకీ, అవును, కాదు.",
+    "mr": "मजुरी डायरी: तास, पूर्ण दिवस, अर्धा दिवस, ठरले, ॲडव्हान्स, दिले, बाकी, हिशोब, हो, नाही.",
+    "gu": "મજૂરી ડાયરી: કલાક, આખો દિવસ, અડધો દિવસ, નક્કી, એડવાન્સ, આપ્યા, બાકી, હિસાબ, હા, ના.",
+    "bn": "মজুরি ডায়েরি: ঘণ্টা, পুরো দিন, অর্ধেক দিন, ঠিক, অ্যাডভান্স, দিয়েছেন, বাকি, হিসাব, হ্যাঁ, না।",
 }
 
+# The worker picked his language on the first screen. Telling the model which one it is stops short clips
+# from being guessed as another language or script (Hindi coming back in Urdu script, which nothing can read).
+STT_LANGUAGE = {"hi": "hi", "en": "en", "te": "te", "mr": "mr", "gu": "gu", "bn": "bn"}
 
-def transcribe(audio: bytes, filename: str, content_type: str, lang: str = "hi") -> str | None:
+
+def strip_prompt_echo(text: str, prompt: str) -> str:
+    """Remove the hint where it came back as if it had been spoken.
+
+    Only whole parts of the hint are removed: its word list, and its names list when it holds two or more
+    names and stands as its own sentence. A single spoken name ("Gupta ji ka...") is never touched."""
+    if not text:
+        return text
+    out = text
+    for base in set(STT_PROMPTS.values()):
+        if prompt.startswith(base):
+            for piece in (base, base.rstrip(".। ")):
+                out = out.replace(piece, " ")
+            out = " ".join(out.split()).lstrip(" ,.:।")
+            names = prompt[len(base):].strip().rstrip(".")
+            if "," in names:  # "Sharma, Verma, Gupta" echoed as a sentence of its own
+                out = re.sub(r"(^|[.!?।]\s*)" + re.escape(names) + r"\s*(?:[.!?।]|$)", r"\1 ", out)
+            break
+    return " ".join(out.split()).strip(" ,.:।")
+
+
+def stt_prompt(lang: str, names: list[str] | None = None) -> str:
+    """The language's example sentence, plus this worker's own contractor names.
+
+    Speech-to-text spells a name it has been told to expect far more reliably: "Sharma ji ka kitna baaki
+    hai" stops coming back as "sab ka kitna baaki hai". Capped so the hint stays well inside the model's
+    prompt limit."""
+    base = STT_PROMPTS.get(lang, STT_PROMPT)
+    seen, clean = set(), []
+    for n in names or []:
+        n = " ".join(str(n).split())[:30]
+        if n and n.lower() not in seen:
+            seen.add(n.lower())
+            clean.append(n)
+        if len(clean) == 12:
+            break
+    return f"{base} {', '.join(clean)}." if clean else base
+
+
+def transcribe(audio: bytes, filename: str, content_type: str, lang: str = "hi",
+               names: list[str] | None = None) -> str | None:
     """Returns transcript text ('' when nothing intelligible), or None if the API is unavailable."""
     if not settings.stt_enabled:
         return None
+    prompt = stt_prompt(lang, names)
     try:
         with httpx.Client(timeout=20) as client:
             r = client.post(
                 f"{settings.stt_base_url.rstrip('/')}/audio/transcriptions",
                 headers={"Authorization": f"Bearer {settings.stt_api_key}"},
                 files={"file": (filename, audio, content_type or "audio/webm")},
-                # no language forced: workers mix Hindi, Marathi, Telugu, English in one sentence
                 data={"model": settings.stt_model, "response_format": "json", "temperature": "0",
-                      "prompt": STT_PROMPTS.get(lang, STT_PROMPT)},
+                      "prompt": prompt, **({"language": STT_LANGUAGE[lang]} if lang in STT_LANGUAGE else {})},
             )
         if r.status_code != 200:
             log.warning("transcription failed: %s %s", r.status_code, r.text[:200])
             return None
-        return clean_transcript(r.json().get("text", ""))
+        return clean_transcript(strip_prompt_echo(r.json().get("text", ""), prompt))
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("transcription error: %s", exc)
         return None

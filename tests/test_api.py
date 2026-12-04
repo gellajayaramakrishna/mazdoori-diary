@@ -271,3 +271,81 @@ def test_named_question_answers_one_contractor_even_if_the_model_says_everyone(c
     assert "Verma" not in r["say"]
     r = say(client, H, "How much does Verma owe me?")
     assert "Verma" in r["say"] and "Sharma" not in r["say"], r["say"]
+
+
+def test_speech_prompt_carries_the_workers_contractor_names():
+    from app import llm
+    p = llm.stt_prompt("hi", ["Sharma", "Verma", "sharma", "  Gupta  "])
+    assert p.startswith(llm.STT_PROMPT) and p.endswith(" Sharma, Verma, Gupta.")
+    assert llm.stt_prompt("en", []) == llm.STT_PROMPTS["en"]
+    many = llm.stt_prompt("hi", [f"Name{i}" for i in range(40)])
+    assert many[len(llm.STT_PROMPT):].count(",") == 11 and "Name11." in many  # capped at 12 names
+    # the hint is a word list: no example question or other contractor's name that a short clip could copy
+    for hint in llm.STT_PROMPTS.values():
+        assert "?" not in hint and "Sharma" not in hint and "Verma" not in hint and "शर्मा" not in hint
+
+
+def test_prompt_echo_is_removed_and_real_speech_kept():
+    from app import llm
+    p = llm.stt_prompt("hi", ["Sharma", "Verma", "Gupta"])
+    assert llm.clean_transcript(llm.strip_prompt_echo(p, p)) == ""
+    assert llm.strip_prompt_echo(llm.STT_PROMPT + " Gupta ji ka kitna baaki hai?", p) == "Gupta ji ka kitna baaki hai?"
+    assert llm.strip_prompt_echo("Sharma, Verma, Gupta. Gupta ji ka kitna baaki hai?", p) == "Gupta ji ka kitna baaki hai?"
+    for said in ("Gupta ji ka kitna baaki hai?", "Aaj Sharma ji ki site pe pura din, 500 tay", "Sharma ji ne 500 diye"):
+        assert llm.strip_prompt_echo(said, p).rstrip("?") == said.rstrip("?")
+
+
+def test_transcribe_sends_language_and_hint(monkeypatch):
+    import dataclasses
+
+    from app import llm
+    sent = {}
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            return {"text": llm.STT_PROMPT + " Gupta ji ka kitna baaki hai?"}
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, url, headers=None, files=None, data=None):
+            sent.update(data)
+            return Resp()
+
+    monkeypatch.setattr(llm, "settings", dataclasses.replace(llm.settings, stt_api_key="test"))
+    monkeypatch.setattr(llm.httpx, "Client", FakeClient)
+    assert llm.transcribe(b"x" * 100, "a.webm", "audio/webm", "hi", ["Gupta"]) == "Gupta ji ka kitna baaki hai?"
+    assert sent["language"] == "hi" and sent["prompt"].endswith(" Gupta.")
+    llm.transcribe(b"x" * 100, "a.webm", "audio/webm", "te", [])
+    assert sent["language"] == "te"
+
+
+def test_transcribe_sends_own_contractors_as_hints(client, monkeypatch):
+    import dataclasses
+
+    from app import llm
+    from app import main as main_mod
+
+    H = new_worker(client)
+    log_work(client, H)
+    seen = {}
+
+    def fake(audio, filename, content_type, lang="hi", names=None):
+        seen["names"], seen["lang"] = names, lang
+        return "Sharma ji ka kitna baaki hai?"
+
+    monkeypatch.setattr(main_mod, "settings", dataclasses.replace(main_mod.settings, stt_api_key="test"))
+    monkeypatch.setattr(llm, "transcribe", fake)
+    r = client.post("/api/transcribe", headers=H, data={"duration_ms": "2500", "voiced_ratio": "0.8", "lang": "hi"},
+                    files={"audio": ("a.webm", b"x" * 4000, "audio/webm")})
+    assert r.status_code == 200 and r.json()["text"] == "Sharma ji ka kitna baaki hai?"
+    assert seen == {"names": ["Sharma"], "lang": "hi"}
